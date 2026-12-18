@@ -26,9 +26,9 @@ async function authenticate(req, res, next) {
       return res.status(401).json({ success: false, message: 'กรุณาเข้าสู่ระบบก่อนดำเนินการ' });
     }
 
-    const decoded = jwt.verify(token, env.auth.jwtSecret);
+    const decoded = jwt.verify(token, env.auth.jwtSecret, { algorithms: ['HS256'] });
     const rows = await query(
-      'SELECT id, member_code, full_name, email, role, status, max_borrow_limit, department, phone FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, member_code, full_name, email, role, status, max_borrow_limit, token_version, department, phone FROM users WHERE id = ? LIMIT 1',
       [decoded.id]
     );
 
@@ -37,6 +37,9 @@ async function authenticate(req, res, next) {
     }
 
     const user = rows[0];
+    if (decoded.tv !== undefined && decoded.tv !== user.token_version) {
+      return res.status(401).json({ success: false, message: 'เซสชันถูกเพิกถอนแล้ว กรุณาเข้าสู่ระบบใหม่อีกครั้ง' });
+    }
     if (user.status === 'suspended') {
       return res.status(403).json({ success: false, message: 'บัญชีของคุณถูกระงับการใช้งานชั่วคราว กรุณาติดต่อเจ้าหน้าที่' });
     }
@@ -55,12 +58,12 @@ async function optionalAuth(req, res, next) {
   try {
     const token = extractToken(req);
     if (!token) return next();
-    const decoded = jwt.verify(token, env.auth.jwtSecret);
+    const decoded = jwt.verify(token, env.auth.jwtSecret, { algorithms: ['HS256'] });
     const rows = await query(
-      'SELECT id, member_code, full_name, email, role, status, max_borrow_limit FROM users WHERE id = ? LIMIT 1',
+      'SELECT id, member_code, full_name, email, role, status, max_borrow_limit, token_version FROM users WHERE id = ? LIMIT 1',
       [decoded.id]
     );
-    if (rows.length && rows[0].status === 'active') {
+    if (rows.length && rows[0].status === 'active' && (decoded.tv === undefined || decoded.tv === rows[0].token_version)) {
       req.user = rows[0];
     }
   } catch (_) {

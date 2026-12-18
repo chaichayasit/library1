@@ -1,5 +1,6 @@
 const { query } = require('../config/database');
 const { AppError } = require('../middlewares/validate.middleware');
+const { assertSafeUrl } = require('../middlewares/security.middleware');
 const { recordAudit } = require('./audit.service');
 
 async function listActiveBanners() {
@@ -31,14 +32,17 @@ async function createBanner(payload, actorId, ipAddress) {
     isActive = true,
   } = payload;
 
+  const safeImageUrl = assertSafeUrl(imageUrl, 'URL รูปภาพ Banner');
+  const safeLinkUrl = assertSafeUrl(linkUrl, 'ลิงก์ปลายทาง');
+
   const result = await query(
     `INSERT INTO banners (title, subtitle, image_url, link_url, button_text, display_order, is_active, created_by)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       title.trim(),
       subtitle ? subtitle.trim() : null,
-      imageUrl.trim(),
-      linkUrl ? linkUrl.trim() : null,
+      safeImageUrl,
+      safeLinkUrl,
       buttonText ? buttonText.trim() : 'ดูเพิ่มเติม',
       Number(displayOrder) || 1,
       isActive ? 1 : 0,
@@ -74,6 +78,9 @@ async function updateBanner(bannerId, payload, actorId, ipAddress) {
     isActive = cur.is_active,
   } = payload;
 
+  const safeImageUrl = assertSafeUrl(imageUrl, 'URL รูปภาพ Banner');
+  const safeLinkUrl = assertSafeUrl(linkUrl, 'ลิงก์ปลายทาง');
+
   await query(
     `UPDATE banners
      SET title = ?, subtitle = ?, image_url = ?, link_url = ?, button_text = ?, display_order = ?, is_active = ?
@@ -81,8 +88,8 @@ async function updateBanner(bannerId, payload, actorId, ipAddress) {
     [
       String(title).trim(),
       subtitle ? String(subtitle).trim() : null,
-      String(imageUrl).trim(),
-      linkUrl ? String(linkUrl).trim() : null,
+      safeImageUrl,
+      safeLinkUrl,
       buttonText ? String(buttonText).trim() : 'ดูเพิ่มเติม',
       Number(displayOrder) || 1,
       isActive ? 1 : 0,

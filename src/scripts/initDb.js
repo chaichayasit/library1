@@ -106,6 +106,22 @@ async function ensureSchemaAndAdmin() {
 }
 
 async function ensureBannersTableWithConn(dbConn) {
+  // Ensure security columns exist on users table (for existing databases)
+  const [userCols] = await dbConn.query('SHOW COLUMNS FROM users');
+  const existingUserCols = new Set(userCols.map((c) => c.Field));
+  const requiredUserColumns = [
+    ['token_version', 'INT UNSIGNED NOT NULL DEFAULT 1 AFTER max_borrow_limit'],
+    ['failed_login_attempts', 'TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER token_version'],
+    ['locked_until', 'DATETIME NULL AFTER failed_login_attempts'],
+  ];
+
+  for (const [colName, colDef] of requiredUserColumns) {
+    if (!existingUserCols.has(colName)) {
+      await dbConn.query(`ALTER TABLE users ADD COLUMN ${colName} ${colDef}`);
+      logger.info(`Added security column users.${colName}`);
+    }
+  }
+
   await dbConn.execute(`
     CREATE TABLE IF NOT EXISTS banners (
       id INT UNSIGNED NOT NULL AUTO_INCREMENT,

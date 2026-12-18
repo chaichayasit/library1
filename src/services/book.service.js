@@ -1,5 +1,6 @@
 const { query, withTransaction } = require('../config/database');
 const { AppError } = require('../middlewares/validate.middleware');
+const { assertSafeUrl } = require('../middlewares/security.middleware');
 const { generateBarcodeSvg, generateQrDataUrl, parseCopyScanCode } = require('../utils/codeGenerator');
 const { recordAudit } = require('./audit.service');
 
@@ -167,6 +168,8 @@ async function createBook(payload, actorId, ipAddress) {
     initialCopies = 1,
   } = payload;
 
+  const safeCoverUrl = assertSafeUrl(coverUrl, 'URL รูปปกหนังสือ');
+
   const createdBook = await withTransaction(async (conn) => {
     const [result] = await conn.execute(
       `INSERT INTO books (isbn, title, author, publisher, publish_year, category_id, shelf_location, description, cover_url, is_featured)
@@ -180,7 +183,7 @@ async function createBook(payload, actorId, ipAddress) {
         Number(categoryId),
         shelfLocation || null,
         description || null,
-        coverUrl || null,
+        safeCoverUrl,
         isFeatured ? 1 : 0,
       ]
     );
@@ -229,6 +232,8 @@ async function updateBook(bookId, payload, actorId, ipAddress) {
     isFeatured = false,
   } = payload;
 
+  const safeCoverUrl = assertSafeUrl(coverUrl, 'URL รูปปกหนังสือ');
+
   await query(
     `UPDATE books
      SET isbn = ?, title = ?, author = ?, publisher = ?, publish_year = ?,
@@ -243,7 +248,7 @@ async function updateBook(bookId, payload, actorId, ipAddress) {
       Number(categoryId),
       shelfLocation || null,
       description || null,
-      coverUrl || null,
+      safeCoverUrl,
       isFeatured ? 1 : 0,
       bookId,
     ]

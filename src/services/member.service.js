@@ -136,9 +136,12 @@ async function updateMember(memberId, payload, actorId, ipAddress) {
     maxBorrowLimit = current.max_borrow_limit,
   } = payload;
 
+  const revokeToken = status === 'suspended' || role !== current.role;
+
   await query(
     `UPDATE users
      SET full_name = ?, phone = ?, department = ?, role = ?, status = ?, max_borrow_limit = ?
+         ${revokeToken ? ', token_version = token_version + 1' : ''}
      WHERE id = ?`,
     [fullName.trim(), phone || null, department || null, role, status, Number(maxBorrowLimit), memberId]
   );

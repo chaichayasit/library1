@@ -1,3 +1,4 @@
+const env = require('../config/env');
 const logger = require('../utils/logger');
 
 function notFoundHandler(req, res) {
@@ -25,10 +26,12 @@ function errorHandler(err, req, res, _next) {
     });
   }
 
+  const isProdServerErr = env.nodeEnv === 'production' && statusCode >= 500;
+
   return res.status(statusCode).json({
     success: false,
-    message: err.message || 'เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์',
-    ...(err.details ? { details: err.details } : {}),
+    message: isProdServerErr ? 'เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์' : (err.message || 'เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์'),
+    ...(!isProdServerErr && err.details ? { details: err.details } : {}),
   });
 }
 
